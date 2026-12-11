@@ -185,6 +185,29 @@ button {
   pointer-events: none;
 }
 
+/* IMAGE « SPÉCIALE » : même place que « SPÉCIALE INDOCHINE » sur la photo, visible seulement pendant les titres de Michael Jackson */
+#promoMJ {
+  position: absolute;
+  left: calc(1712 * var(--u));
+  top: calc(52 * var(--u));
+  width: calc(262 * var(--u));
+  height: calc(200 * var(--u));
+  object-fit: contain;
+  object-position: top center;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+body.mode-mj #promoMJ { opacity: 1; }
+
+/* JINGLE : aucun habillage à l'écran (ni logo, ni heure, ni lower third, ni image) */
+body.mode-jingle #logo,
+body.mode-jingle #parisTime,
+body.mode-jingle #clockIntro,
+body.mode-jingle #lowerThird,
+body.mode-jingle #promoMJ { display: none !important; }
+
 /* ══════════════════════════════════════
    LOWER THIRD
 ══════════════════════════════════════ */
@@ -561,6 +584,7 @@ button {
   </div>
 </div>
 <div id="logo"></div>
+<img id="promoMJ" src="https://files.catbox.moe/39g6qr.PNG" alt="">
 
 <div id="lowerThird" aria-live="polite" role="status">
 
@@ -1280,6 +1304,10 @@ function pump() {
 const PROGRAMME = {
   "14:00": "Easy Lover"
 };
+/* Jingle diffusé systématiquement juste après un titre de Michael Jackson */
+const JINGLE_MJ = { url: "https://files.catbox.moe/lcrm6z.mp4", titre: "Jingle", artiste: "", label: "", compositeurs: "", annee: "", jingle: true };
+/* Titres « Michael Jackson » : image + jingle (Michael Jackson, 3T Feat. Michael Jackson, The Jacksons, USA For Africa) */
+const estMJ = x => !x.jingle && /michael jackson|the jacksons|usa for africa/i.test(x.artiste || '');
 const JINGLES = [], SONGS_BETWEEN_JINGLES = 2; // pas de jingles dans cette version
 const durees = new Map();   // url -> durée en secondes
 let onAir = null;           // { key, i } : ce qui passe à l'antenne
@@ -1318,6 +1346,7 @@ function tranche() {
     const liste = [];
     songs.forEach((x, n) => {
       liste.push(x);
+      if (estMJ(x)) liste.push(JINGLE_MJ);   // le jingle suit chaque titre de Michael Jackson
       if (JINGLES.length && n % SONGS_BETWEEN_JINGLES === SONGS_BETWEEN_JINGLES - 1)
         liste.push({ url: JINGLES[Math.floor(n / SONGS_BETWEEN_JINGLES) % JINGLES.length], jingle: true });
     });
@@ -1391,7 +1420,17 @@ function activate(v, item, offset = 0) {
   v.style.objectFit = item.dezoom ? 'contain' : 'cover';
   v.classList.add('pv-active');
   resetLowerThird();
-  triggerClockIntro();
+  document.body.classList.toggle('mode-jingle', !!item.jingle);
+  document.body.classList.toggle('mode-mj', estMJ(item));
+  v._jingle = !!item.jingle;
+  if (item.jingle) {
+    // jingle : on coupe tout habillage en cours (horloge + animation d'intro)
+    clearTimeout(clockIntroTimer1); clearTimeout(clockIntroTimer2);
+    document.getElementById('parisTime').style.opacity = '0';
+    document.getElementById('clockIntro').style.display = 'none';
+  } else {
+    triggerClockIntro();
+  }
   v.play().catch(() => {});
 }
 
@@ -1460,10 +1499,11 @@ function resetLowerThird() {
 function triggerLowerThird() {
 
   if (ltActive) return;
+  if (player && player._jingle) return;   // pas de lower third pendant le jingle
 
   const current = playlist[currentIndex];
 
-  if (!current.url.includes('files.catbox.moe')) return;
+  if (current.jingle || !current.url.includes('files.catbox.moe')) return;
 
   ltActive = true;
 
@@ -1698,7 +1738,7 @@ document.addEventListener('click', () => { if (onAir && player.paused) player.pl
     results.innerHTML = '';
     
     if (!query.trim()) {
-      const top7 = playlist;
+      const top7 = playlist.filter(x => !x.jingle);
       const header = document.createElement('div');
       header.style.fontSize = '12px';
       header.style.color = 'rgba(255,255,255,0.4)';
