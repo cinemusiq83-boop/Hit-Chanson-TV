@@ -200,6 +200,14 @@ button {
   transition: opacity 0.4s ease;
 }
 body.mode-mj #promoMJ { opacity: 1; }
+/* Logo de la Spéciale : même taille que l'horloge, en miroir à droite */
+#promoMJ.logo-speciale {
+  left: calc(1784 * var(--u));
+  top: calc(87 * var(--u));
+  width: calc(129 * var(--u));
+  height: calc(116 * var(--u));
+  object-position: center;
+}
 
 /* JINGLE : aucun habillage à l'écran (ni logo, ni heure, ni lower third, ni image) */
 body.mode-jingle #logo,
@@ -1304,6 +1312,96 @@ function pump() {
   }
 }
 
+/* ══════════ CONCERT ÉVÉNEMENT : 24 décembre 2026, 18:00:00 → 20:02:05 (heure de Paris) ══════════ */
+const CONCERT_DEBUT = Date.parse('2026-12-24T18:00:00+01:00');
+const CONCERT_FIN   = Date.parse('2026-12-24T20:02:05+01:00');
+const CONCERT_AVANT_FIN = 121;   // 2 min 01 : retour du lower third, pour ce concert uniquement
+const CONCERT = {
+  url: "https://stream.mux.com/Dt5CoIoe600LViacrY8vNIX9PfnsMyRMEyH1pNkedxc4.m3u8",
+  titre: "Michael Jackson Live In Bucharest The Dangerous Tour",
+  artiste: "Michael Jackson", label: "", compositeurs: "", annee: "",
+  dezoom: false, concert: true   // plein cadre 16/9
+};
+let concertLance = false, concertTermine = false, concertEssai = 0;
+
+/* ══════════ SPÉCIALE MICHAEL JACKSON : après le concert, jusqu'au 25 décembre 00:00 ══════════ */
+const SPECIALE_FIN = Date.parse('2026-12-25T00:00:00+01:00');  // après : plus de logo MJ ni de jingle
+const LOGO_MJ       = "https://files.catbox.moe/39g6qr.PNG";
+const LOGO_SPECIALE = "https://files.catbox.moe/inzz4p.png";
+new Image().src = LOGO_SPECIALE;
+/* Ordre de diffusion (identifiants catbox) */
+const ORDRE_SPECIALE = [
+  'zxpxs6','if6ndn','vygkfg','oblqxx','11ousc','pwsw1x','ukqe81','rdr43a','x5zkxn','f6zcrj',
+  'q4w9y9','1ombj0','5f197z','ae3cr9','u8bbo8','lof41x','wqj65w','qjqqvp','p4auju','zq0z2a',
+  'ftxa98','t79ksg','i2t4jn','asxwow','q4ynxd','ra3os7','n147xz','io7qvb','soyq75','whnz8i',
+  'df0xtv','k93lo1','u402jm','988x14','pnz4sw','5xoz0m','pdx3nb','sr456s','wb0kyp','m3u7fz'
+];
+/* Nouveaux liens fournis pour la spéciale : identifiant -> titre de la playlist */
+const LIENS_SPECIALE = {
+  '11ousc': 'Can You Feel It', 'q4w9y9': 'Bad', '1ombj0': 'The Way You Make Me Feel', '5f197z': 'Smooth Criminal',
+  'wqj65w': 'Black Or White', 'qjqqvp': 'Remember The Time', 'rdr43a': 'Thriller'
+};
+let listeSpeciale = null;
+function speciale() {
+  if (listeSpeciale) return listeSpeciale;
+  const clips = ORDRE_SPECIALE.map(id => {
+    const titre = LIENS_SPECIALE[id];
+    const x = playlistSource.find(c => titre ? c.titre === titre : c.url.includes('/' + id + '.'));
+    return { ...x, url: `https://files.catbox.moe/${id}.mp4`, speciale: true };
+  });
+  const tour = clips.flatMap(c => [c, JINGLE_MJ]);
+  return (listeSpeciale = [...tour, ...tour, ...tour]);   // reprend au début s'il reste du temps
+}
+
+/* Logo à l'opposé de l'horloge */
+function majLogo(item) {
+  if (!item) return;
+  const img = document.getElementById('promoMJ');
+  const special = !!(item.speciale || item.concert);   // concert + Spéciale
+  const visible = special || (estMJ(item) && Date.now() < SPECIALE_FIN);
+  const src = special ? LOGO_SPECIALE : LOGO_MJ;
+  img.classList.toggle('logo-speciale', special);
+  if (visible && img.getAttribute('src') !== src) img.setAttribute('src', src);
+  document.body.classList.toggle('mode-mj', visible);
+}
+const concertALAntenne = () => !concertTermine && Date.now() >= CONCERT_DEBUT && Date.now() < CONCERT_FIN;
+
+/* Lance le concert là où il en est (un spectateur en retard le rejoint en cours) */
+function diffuserConcert() {
+  let offset = (Date.now() - CONCERT_DEBUT) / 1000;
+  if (offset <= 5) offset = 0;
+  concertLance = true;
+  concertEssai = Date.now();
+  onAir = { key: 'concert', i: 0 };
+  playlist = [CONCERT, ...playlistSource];
+  currentIndex = 0;
+  activate(getEl(CONCERT.url, 'auto'), CONCERT, offset);
+}
+
+/* Renvoie true si le concert gère l'antenne (la programmation normale attend) */
+function gererConcert(fini) {
+  // préchargement dans la minute qui précède
+  const avant = CONCERT_DEBUT - Date.now();
+  if (avant > 0 && avant <= 60000) getEl(CONCERT.url, 'auto');
+
+  if (onAir && player && player._url === CONCERT.url) {
+    if (player.ended) {                       // fin du concert : on enchaîne sans jingle
+      concertTermine = true;
+      return false;
+    }
+    if (!concertALAntenne()) return false;    // léger retard après 20:02:05 : on le laisse finir
+    if ((fini || player.error) && Date.now() - concertEssai > 10000) {  // flux bloqué : on le recharge
+      dropEl(CONCERT.url);
+      diffuserConcert();
+    }
+    return true;
+  }
+  if (!concertALAntenne()) return false;
+  // à 18h00 pile on coupe le clip en cours ; ensuite, un titre choisi à la recherche peut finir
+  if (!concertLance || fini || !onAir || player.ended) diffuserConcert();
+  return true;
+}
+
 /* ══════════ CHAÎNE TV EN DIRECT (heure de Paris) ══════════ */
 /* Programmes à heure fixe : "HH:MM": "titre exact de la playlist" */
 const PROGRAMME = {
@@ -1329,6 +1427,9 @@ function parisNow() {
 /* Tranche en cours : chaque heure pile + chaque programme fixe. Même ordre pour tout le monde. */
 let cache = {};
 function tranche() {
+  const t0 = Date.now();
+  if ((t0 >= CONCERT_FIN || concertTermine) && t0 < SPECIALE_FIN)
+    return { key: 'speciale', liste: speciale(), ecoule: Math.max(0, (t0 - CONCERT_FIN) / 1000) };
   const { jour, s } = parisNow();
   const fixes = {};
   for (const [hm, t] of Object.entries(PROGRAMME)) { const [a, b] = hm.split(':').map(Number); fixes[a * 3600 + b * 60] = t; }
@@ -1351,7 +1452,7 @@ function tranche() {
     const liste = [];
     songs.forEach((x, n) => {
       liste.push(x);
-      if (estMJ(x)) liste.push(JINGLE_MJ);   // le jingle suit chaque titre de Michael Jackson
+      if (estMJ(x) && Date.now() < SPECIALE_FIN) liste.push(JINGLE_MJ);   // le jingle suit chaque titre de Michael Jackson
       if (JINGLES.length && n % SONGS_BETWEEN_JINGLES === SONGS_BETWEEN_JINGLES - 1)
         liste.push({ url: JINGLES[Math.floor(n / SONGS_BETWEEN_JINGLES) % JINGLES.length], jingle: true });
     });
@@ -1402,10 +1503,12 @@ let calage = false;
 /* Règle : un clip qui est en train de jouer n'est JAMAIS coupé.
    Le changement de programmation attend la fin du clip en cours. */
 async function caler(fini) {
+  if (gererConcert(fini)) return;
   if (calage) return;
   calage = true;
   const p = await position();
   calage = false;
+  if (gererConcert(fini)) return;   // 18h00 a pu sonner pendant l'attente
   if (!onAir) return diffuser(p, p.i, p.offset);
   if (player.ended) fini = true;
   if (!fini && !player.paused) return;                 // le clip joue : on le laisse finir
@@ -1422,6 +1525,7 @@ async function caler(fini) {
 /* Sécurité : si un clip reste figé 20 secondes, on passe au suivant */
 let dernierTemps = -1, secondesFigees = 0;
 function surveiller() {
+  majLogo(player._item);   // retire le logo MJ à minuit
   const fige = !player.paused && player.currentTime === dernierTemps;
   dernierTemps = player.currentTime;
   secondesFigees = fige ? secondesFigees + 1 : 0;
@@ -1446,7 +1550,8 @@ function activate(v, item, offset = 0) {
   v.classList.add('pv-active');
   resetLowerThird();
   document.body.classList.toggle('mode-jingle', !!item.jingle);
-  document.body.classList.toggle('mode-mj', estMJ(item));
+  v._item = item;
+  majLogo(item);
   v._jingle = !!item.jingle;
   if (item.jingle) {
     // jingle : on coupe tout habillage en cours (horloge + animation d'intro)
@@ -1528,12 +1633,12 @@ function triggerLowerThird() {
 
   const current = playlist[currentIndex];
 
-  if (current.jingle || !current.url.includes('files.catbox.moe')) return;
+  if (current.jingle || (!current.concert && !current.url.includes('files.catbox.moe'))) return;
 
   ltActive = true;
 
   document.getElementById('ltArtistText').textContent =
-    current.artiste.toUpperCase();
+    current.concert ? 'VOUS REGARDEZ' : current.artiste.toUpperCase();
 
   document.getElementById('ltItem0').firstElementChild.textContent =
     current.titre.toUpperCase();
@@ -1664,7 +1769,8 @@ function triggerLowerThird() {
   let step = 0;
   ltStep = 0;
 
-  ltRollInterval = setInterval(() => {
+  // Concert : le titre reste seul, sans compositeur, label ni année
+  if (!current.concert) ltRollInterval = setInterval(() => {
 
     step++;
     ltStep = step;
@@ -1735,7 +1841,8 @@ function onTimeUpdate(e) {
   if (current >= SHOW_AFTER && current < SHOW_AFTER + 1 && !ltActive) {
     triggerLowerThird();
   }
-  if (total - current <= BEFORE_END && total - current > BEFORE_END - 1 && !ltActive) {
+  const avantFin = player._url === CONCERT.url ? CONCERT_AVANT_FIN : BEFORE_END;
+  if (total - current <= avantFin && total - current > avantFin - 1 && !ltActive) {
     triggerLowerThird();
   }
 }
@@ -1744,11 +1851,13 @@ function onTimeUpdate(e) {
 const splashBtn = document.getElementById('splashBtn');
 splashBtn.disabled = true;
 splashBtn.textContent = 'Connexion au direct…';
-position().then(() => { splashBtn.disabled = false; splashBtn.textContent = '▶ REGARDER'; });
+const pret = () => { splashBtn.disabled = false; splashBtn.textContent = '▶ REGARDER'; };
+if (concertALAntenne()) pret(); else position().then(pret);
 splashBtn.addEventListener('click', async () => {
-  const p = await position();
+  const p = concertALAntenne() ? null : await position();
   document.getElementById('splash').style.display = 'none';
-  diffuser(p, p.i, p.offset);
+  if (concertALAntenne() || !p) diffuserConcert();
+  else diffuser(p, p.i, p.offset);
   setInterval(surveiller, 1000);
 });
 /* Un clic sur l'image relance la lecture si le navigateur l'a mise en pause */
@@ -1763,7 +1872,7 @@ document.addEventListener('click', () => { if (onAir && player.paused) player.pl
     results.innerHTML = '';
     
     if (!query.trim()) {
-      const top7 = playlist.filter(x => !x.jingle);
+      const top7 = playlist.filter((x, i, a) => !x.jingle && a.findIndex(y => y.url === x.url) === i);
       const header = document.createElement('div');
       header.style.fontSize = '12px';
       header.style.color = 'rgba(255,255,255,0.4)';
