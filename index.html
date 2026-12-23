@@ -592,7 +592,7 @@ body.mode-jingle #promoMJ { display: none !important; }
   </div>
 </div>
 <div id="logo"></div>
-<img id="promoMJ" src="https://files.catbox.moe/39g6qr.PNG" alt="">
+<img id="promoMJ" src="https://files.catbox.moe/8rx7zk.PNG" alt="">
 
 <div id="lowerThird" aria-live="polite" role="status">
 
@@ -1374,7 +1374,8 @@ let concertLance = false, concertTermine = false, concertEssai = 0;
 
 /* ══════════ SPÉCIALE MICHAEL JACKSON : après le concert, jusqu'au 25 décembre 00:00 ══════════ */
 const SPECIALE_FIN = Date.parse('2026-12-25T00:00:00+01:00');  // après : plus de logo MJ ni de jingle
-const LOGO_MJ       = "https://files.catbox.moe/39g6qr.PNG";
+const MJ_FIN = Date.parse('2026-12-24T18:00:00+01:00');  // image et jingle MJ jusqu'au jeudi 24 décembre 18:00
+const LOGO_MJ       = "https://files.catbox.moe/8rx7zk.PNG";
 const LOGO_SPECIALE = "https://files.catbox.moe/inzz4p.png";
 new Image().src = LOGO_SPECIALE;
 /* Ordre de diffusion (identifiants catbox) */
@@ -1406,7 +1407,7 @@ function majLogo(item) {
   if (!item) return;
   const img = document.getElementById('promoMJ');
   const special = !!(item.speciale || item.concert);   // concert + Spéciale
-  const visible = special || (estMJ(item) && Date.now() < SPECIALE_FIN);
+  const visible = special || (estMJ(item) && Date.now() < MJ_FIN);
   const src = special ? LOGO_SPECIALE : LOGO_MJ;
   img.classList.toggle('logo-speciale', special);
   if (visible && img.getAttribute('src') !== src) img.setAttribute('src', src);
@@ -1456,7 +1457,7 @@ const PROGRAMME = {
   // aucun programme fixe. Exemple pour en ajouter un : "HH:MM": "titre exact",
 };
 /* Jingle diffusé systématiquement juste après un titre de Michael Jackson */
-const JINGLE_MJ = { url: "https://files.catbox.moe/lcrm6z.mp4", titre: "Jingle", artiste: "", label: "", compositeurs: "", annee: "", jingle: true };
+const JINGLE_MJ = { url: "https://files.catbox.moe/avross.mp4", titre: "Jingle", artiste: "", label: "", compositeurs: "", annee: "", jingle: true };
 /* Titres « Michael Jackson » : image + jingle (Michael Jackson, 3T Feat. Michael Jackson, The Jacksons, USA For Africa) */
 const estMJ = x => !x.jingle && /michael jackson|the jacksons|usa for africa/i.test(x.artiste || '');
 const JINGLES = [], SONGS_BETWEEN_JINGLES = 2; // pas de jingles dans cette version
@@ -1500,7 +1501,7 @@ function tranche() {
     const liste = [];
     songs.forEach((x, n) => {
       liste.push(x);
-      if (estMJ(x) && Date.now() < SPECIALE_FIN) liste.push(JINGLE_MJ);   // le jingle suit chaque titre de Michael Jackson
+      if (estMJ(x) && Date.now() < MJ_FIN) liste.push(JINGLE_MJ);   // le jingle suit chaque titre de Michael Jackson
       if (JINGLES.length && n % SONGS_BETWEEN_JINGLES === SONGS_BETWEEN_JINGLES - 1)
         liste.push({ url: JINGLES[Math.floor(n / SONGS_BETWEEN_JINGLES) % JINGLES.length], jingle: true });
     });
