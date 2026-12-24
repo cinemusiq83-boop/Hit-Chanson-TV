@@ -1561,6 +1561,13 @@ async function caler(fini) {
   if (!onAir) return diffuser(p, p.i, p.offset);
   if (player.ended) fini = true;
   if (!fini && !player.paused) return;                 // le clip joue : on le laisse finir
+
+  /* Fin de clip : toujours le suivant de la liste en cours, même si l'heure a changé.
+     On ne change de liste qu'à l'entrée ou à la sortie de la Spéciale. */
+  const memeProgramme = onAir.key !== 'concert' && (onAir.key === 'speciale') === (p.key === 'speciale');
+  if (fini && memeProgramme)
+    return diffuser({ key: onAir.key, liste: playlist }, (onAir.i + 1) % playlist.length, 0);
+
   const memeTranche = onAir.key === p.key;
   if (!fini) {                                         // vidéo en pause : retour au direct si besoin
     if (!memeTranche || p.i > onAir.i + 1) diffuser(p, p.i, p.offset);
