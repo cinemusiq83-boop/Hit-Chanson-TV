@@ -1281,7 +1281,7 @@ function makePv() {
   v.playsInline = true; v.controls = false; v.muted = true;
   v.addEventListener('ended', onEnded);
   v.addEventListener('timeupdate', onTimeUpdate);
-  v.addEventListener('error', () => { if (v === player) caler(true); });
+  v.addEventListener('error', () => { if (v === player) reprendre(v); });
   document.body.insertBefore(v, document.getElementById('tvFrame'));
   return v;
 }
@@ -1568,6 +1568,11 @@ async function caler(fini) {
   if (fini && memeProgramme)
     return diffuser({ key: onAir.key, liste: playlist }, (onAir.i + 1) % playlist.length, 0);
 
+  if (!fini && memeProgramme) {                        // en pause : on relance le même clip
+    player.play().catch(() => {});
+    return;
+  }
+
   const memeTranche = onAir.key === p.key;
   if (!fini) {                                         // vidéo en pause : retour au direct si besoin
     if (!memeTranche || p.i > onAir.i + 1) diffuser(p, p.i, p.offset);
@@ -1580,12 +1585,22 @@ async function caler(fini) {
 
 /* Sécurité : si un clip reste figé 20 secondes, on passe au suivant */
 let dernierTemps = -1, secondesFigees = 0;
+/* Clip bloqué ou en erreur : on le recharge au même endroit. On ne passe au suivant qu'après 3 échecs. */
+function reprendre(v) {
+  if (!onAir || onAir.key === 'concert' || v._essais >= 3) return caler(true);
+  v._essais++;
+  const t = v._pos = v.currentTime || v._pos;
+  v.addEventListener('loadedmetadata', () => { v.currentTime = t; }, { once: true });
+  v.load();
+  v.play().catch(() => {});
+}
+
 function surveiller() {
   majLogo(player._item);   // retire le logo MJ à minuit
   const fige = !player.paused && player.currentTime === dernierTemps;
   dernierTemps = player.currentTime;
   secondesFigees = fige ? secondesFigees + 1 : 0;
-  if (secondesFigees >= 20) { secondesFigees = 0; caler(true); }
+  if (secondesFigees >= 20) { secondesFigees = 0; reprendre(player); }
   else caler(false);
 }
 
@@ -1598,6 +1613,7 @@ function activate(v, item, offset = 0) {
     try { old.currentTime = 0; } catch (e) {}   // prêt à repartir du début s'il est rejoué
   }
   player = v;
+  v._essais = 0; v._pos = 0;
   v.preload = 'auto';
   v.muted = false;
   const aller = () => { try { v.currentTime = offset; } catch (e) {} };
