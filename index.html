@@ -1398,7 +1398,7 @@ function speciale() {
     const x = playlistSource.find(c => titre ? c.titre === titre : c.url.includes('/' + id + '.'));
     return { ...x, url: `https://files.catbox.moe/${id}.mp4`, speciale: true };
   });
-  const tour = clips.flatMap(c => [c, JINGLE_MJ]);
+  const tour = clips;   // pas de jingle pendant la Spéciale
   return (listeSpeciale = [...tour, ...tour, ...tour]);   // reprend au début s'il reste du temps
 }
 
