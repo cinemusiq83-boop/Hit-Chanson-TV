@@ -1393,7 +1393,9 @@ const FILM = {
 /* Bande-annonce : diffusée toutes les 3 chansons jusqu'au film. Coller le lien ici. */
 const BANDE_TITANIC_URL = "https://files.catbox.moe/b9jek4.mp4";
 const BANDE_TITANIC = { url: BANDE_TITANIC_URL, titre: "Bande-annonce Titanic", artiste: "", label: "", compositeurs: "", annee: "", bande: true };
-let filmLance = false, filmEssai = 0;
+/* Jingle juste avant le film : pas d'horloge, pas de logo, pas de lower third */
+const JINGLE_TITANIC = { url: "https://files.catbox.moe/9a4ijp.mp4", titre: "Jingle Titanic", artiste: "", label: "", compositeurs: "", annee: "", bande: true };
+let filmLance = false, filmEssai = 0, filmJingleFait = false;
 
 /* ══════════ SPÉCIALE MICHAEL JACKSON : après le concert, jusqu'au 25 décembre 00:00 ══════════ */
 const SPECIALE_FIN = Date.parse('2026-12-25T00:00:00+01:00');  // après : plus de logo MJ ni de jingle
@@ -1477,10 +1479,25 @@ function gererConcert(fini) {
 /* ══════════ FILM TITANIC ══════════ */
 const filmALAntenne = () => Date.now() >= FILM_DEBUT && Date.now() < FILM_FIN;
 
-/* Lance le film là où il en est (un spectateur en retard le rejoint en cours) */
+/* Le jingle passe à 21:00 juste avant le film ; le film démarre ensuite là où il en est */
 function diffuserFilm() {
+  if (!filmJingleFait) {
+    filmJingleFait = true;
+    if (Date.now() - FILM_DEBUT < 60000) {
+      onAir = { key: 'film', i: 0 };
+      playlist = [JINGLE_TITANIC];
+      currentIndex = 0;
+      activate(getEl(JINGLE_TITANIC.url, 'auto'), JINGLE_TITANIC, 0);
+      return;
+    }
+  }
   let offset = (Date.now() - FILM_DEBUT) / 1000;
   if (offset <= 5) offset = 0;
+  lancerFilm(offset);
+}
+
+/* Lance le film à partir de l'offset donné */
+function lancerFilm(offset) {
   filmLance = true;
   filmEssai = Date.now();
   onAir = { key: 'film', i: 0 };
@@ -1491,6 +1508,10 @@ function diffuserFilm() {
 
 /* Renvoie true si le film gère l'antenne */
 function gererFilm(fini) {
+  if (onAir && player && player._url === JINGLE_TITANIC.url) {
+    if (player.ended) { lancerFilm(0); return true; }   // jingle fini : le film démarre depuis le début
+    return filmALAntenne();
+  }
   if (onAir && player && player._url === FILM.url) {
     if (player.ended) return false;          // fin du film : on enchaîne
     if (!filmALAntenne()) return false;      // léger retard après 00:14:43 : on laisse finir
