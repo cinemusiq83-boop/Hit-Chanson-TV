@@ -652,7 +652,7 @@ body.mode-bande #logo { display: none !important; }
 
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
 <script>
-const SHOW_AFTER    = 12;
+const SHOW_AFTER    = 15;
 const BEFORE_END    = 36;
 const SHOW_DURATION = 10;
 
@@ -1992,6 +1992,8 @@ splashBtn.addEventListener('click', async () => {
 });
 /* Un clic sur l'image relance la lecture si le navigateur l'a mise en pause */
 document.addEventListener('click', () => { if (onAir && player.paused) player.play().catch(() => {}); });
+/* Vérification du lower third 4 fois par seconde : il apparaît à 12 s même si le navigateur espace les événements timeupdate */
+setInterval(() => { if (player) onTimeUpdate({ target: player }); }, 250);
 
 /* ── MOTEUR DE RECHERCHE ── */
 (function(){
