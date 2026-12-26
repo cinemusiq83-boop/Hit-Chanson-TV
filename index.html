@@ -216,6 +216,15 @@ body.mode-jingle #clockIntro,
 body.mode-jingle #lowerThird,
 body.mode-jingle #promoMJ { display: none !important; }
 
+/* FILM : pas d'horloge pendant le film Titanic */
+body.mode-film #parisTime,
+body.mode-film #clockIntro { display: none !important; }
+
+/* BANDE-ANNONCE : ni horloge ni logo */
+body.mode-bande #parisTime,
+body.mode-bande #clockIntro,
+body.mode-bande #logo { display: none !important; }
+
 /* ══════════════════════════════════════
    LOWER THIRD
 ══════════════════════════════════════ */
@@ -1287,7 +1296,7 @@ function makePv() {
 }
 
 function attachSrc(v, url) {
-  if (window.Hls && Hls.isSupported() && url.includes('.m3u8')) {
+  if (window.Hls && Hls.isSupported() && /\.m3u8?$/i.test(url)) {
     v._hls = new Hls(); v._hls.loadSource(url); v._hls.attachMedia(v);
   } else {
     v.src = url;
@@ -1372,6 +1381,20 @@ const CONCERT = {
 };
 let concertLance = false, concertTermine = false, concertEssai = 0;
 
+/* ══════════ FILM : Titanic, dimanche 27 décembre 2026, 21:00:00 → 00:14:43 (heure de Paris) ══════════ */
+const FILM_DEBUT = Date.parse('2026-12-27T21:00:00+01:00');
+const FILM_FIN   = Date.parse('2026-12-28T00:14:43+01:00');
+const FILM_AVANT_FIN = 449;   // 7 min 29 s avant la fin : retour du lower third
+const FILM = {
+  url: "https://files.catbox.moe/1oxxak.m3u",
+  titre: "Titanic", artiste: "Titanic", label: "", compositeurs: "", annee: "",
+  film: true   // lower third « VOUS REGARDEZ / TITANIC », sans défilement, pas d'horloge
+};
+/* Bande-annonce : diffusée toutes les 3 chansons jusqu'au film. Coller le lien ici. */
+const BANDE_TITANIC_URL = "https://files.catbox.moe/b9jek4.mp4";
+const BANDE_TITANIC = { url: BANDE_TITANIC_URL, titre: "Bande-annonce Titanic", artiste: "", label: "", compositeurs: "", annee: "", bande: true };
+let filmLance = false, filmEssai = 0;
+
 /* ══════════ SPÉCIALE MICHAEL JACKSON : après le concert, jusqu'au 25 décembre 00:00 ══════════ */
 const SPECIALE_FIN = Date.parse('2026-12-25T00:00:00+01:00');  // après : plus de logo MJ ni de jingle
 const MJ_FIN = Date.parse('2026-12-24T18:00:00+01:00');  // image et jingle MJ jusqu'au jeudi 24 décembre 18:00
@@ -1451,6 +1474,37 @@ function gererConcert(fini) {
   return true;
 }
 
+/* ══════════ FILM TITANIC ══════════ */
+const filmALAntenne = () => Date.now() >= FILM_DEBUT && Date.now() < FILM_FIN;
+
+/* Lance le film là où il en est (un spectateur en retard le rejoint en cours) */
+function diffuserFilm() {
+  let offset = (Date.now() - FILM_DEBUT) / 1000;
+  if (offset <= 5) offset = 0;
+  filmLance = true;
+  filmEssai = Date.now();
+  onAir = { key: 'film', i: 0 };
+  playlist = [FILM];
+  currentIndex = 0;
+  activate(getEl(FILM.url, 'auto'), FILM, offset);
+}
+
+/* Renvoie true si le film gère l'antenne */
+function gererFilm(fini) {
+  if (onAir && player && player._url === FILM.url) {
+    if (player.ended) return false;          // fin du film : on enchaîne
+    if (!filmALAntenne()) return false;      // léger retard après 00:14:43 : on laisse finir
+    if ((fini || player.error) && Date.now() - filmEssai > 10000) {   // flux bloqué : on le recharge
+      dropEl(FILM.url);
+      diffuserFilm();
+    }
+    return true;
+  }
+  if (!filmALAntenne()) return false;
+  if (!filmLance || fini || !onAir || player.ended) diffuserFilm();
+  return true;
+}
+
 /* ══════════ CHAÎNE TV EN DIRECT (heure de Paris) ══════════ */
 /* Programmes à heure fixe : "HH:MM": "titre exact de la playlist" */
 const PROGRAMME = {
@@ -1502,6 +1556,7 @@ function tranche() {
     songs.forEach((x, n) => {
       liste.push(x);
       if (estMJ(x) && Date.now() < MJ_FIN) liste.push(JINGLE_MJ);   // le jingle suit chaque titre de Michael Jackson
+      if (BANDE_TITANIC_URL && Date.now() < FILM_DEBUT && (n + 1) % 3 === 0) liste.push(BANDE_TITANIC);   // bande-annonce Titanic toutes les 3 chansons
       if (JINGLES.length && n % SONGS_BETWEEN_JINGLES === SONGS_BETWEEN_JINGLES - 1)
         liste.push({ url: JINGLES[Math.floor(n / SONGS_BETWEEN_JINGLES) % JINGLES.length], jingle: true });
     });
@@ -1552,19 +1607,19 @@ let calage = false;
 /* Règle : un clip qui est en train de jouer n'est JAMAIS coupé.
    Le changement de programmation attend la fin du clip en cours. */
 async function caler(fini) {
-  if (gererConcert(fini)) return;
+  if (gererFilm(fini) || gererConcert(fini)) return;
   if (calage) return;
   calage = true;
   const p = await position();
   calage = false;
-  if (gererConcert(fini)) return;   // 18h00 a pu sonner pendant l'attente
+  if (gererFilm(fini) || gererConcert(fini)) return;   // 18h00 ou 21h00 ont pu sonner pendant l'attente
   if (!onAir) return diffuser(p, p.i, p.offset);
   if (player.ended) fini = true;
   if (!fini && !player.paused) return;                 // le clip joue : on le laisse finir
 
   /* Fin de clip : toujours le suivant de la liste en cours, même si l'heure a changé.
      On ne change de liste qu'à l'entrée ou à la sortie de la Spéciale. */
-  const memeProgramme = onAir.key !== 'concert' && (onAir.key === 'speciale') === (p.key === 'speciale');
+  const memeProgramme = onAir.key !== 'concert' && onAir.key !== 'film' && (onAir.key === 'speciale') === (p.key === 'speciale');
   if (fini && memeProgramme)
     return diffuser({ key: onAir.key, liste: playlist }, (onAir.i + 1) % playlist.length, 0);
 
@@ -1587,7 +1642,7 @@ async function caler(fini) {
 let dernierTemps = -1, secondesFigees = 0;
 /* Clip bloqué ou en erreur : on le recharge au même endroit. On ne passe au suivant qu'après 3 échecs. */
 function reprendre(v) {
-  if (!onAir || onAir.key === 'concert' || v._essais >= 3) return caler(true);
+  if (!onAir || onAir.key === 'concert' || onAir.key === 'film' || v._essais >= 3) return caler(true);
   v._essais++;
   const t = v._pos = v.currentTime || v._pos;
   v.addEventListener('loadedmetadata', () => { v.currentTime = t; }, { once: true });
@@ -1622,6 +1677,8 @@ function activate(v, item, offset = 0) {
   v.classList.add('pv-active');
   resetLowerThird();
   document.body.classList.toggle('mode-jingle', !!item.jingle);
+  document.body.classList.toggle('mode-film', !!item.film);
+  document.body.classList.toggle('mode-bande', !!item.bande);
   v._item = item;
   majLogo(item);
   v._jingle = !!item.jingle;
@@ -1705,12 +1762,12 @@ function triggerLowerThird() {
 
   const current = playlist[currentIndex];
 
-  if (current.jingle || (!current.concert && !current.url.includes('files.catbox.moe'))) return;
+  if (current.jingle || current.bande || (!current.concert && !current.film && !current.url.includes('files.catbox.moe'))) return;
 
   ltActive = true;
 
   document.getElementById('ltArtistText').textContent =
-    current.concert ? 'VOUS REGARDEZ' : current.artiste.toUpperCase();
+    (current.concert || current.film) ? 'VOUS REGARDEZ' : current.artiste.toUpperCase();
 
   document.getElementById('ltItem0').firstElementChild.textContent =
     current.titre.toUpperCase();
@@ -1842,7 +1899,7 @@ function triggerLowerThird() {
   ltStep = 0;
 
   // Concert : le titre reste seul, sans compositeur, label ni année
-  if (!current.concert) ltRollInterval = setInterval(() => {
+  if (!current.concert && !current.film) ltRollInterval = setInterval(() => {
 
     step++;
     ltStep = step;
@@ -1913,7 +1970,7 @@ function onTimeUpdate(e) {
   if (current >= SHOW_AFTER && current < SHOW_AFTER + 1 && !ltActive) {
     triggerLowerThird();
   }
-  const avantFin = player._url === CONCERT.url ? CONCERT_AVANT_FIN : BEFORE_END;
+  const avantFin = player._url === CONCERT.url ? CONCERT_AVANT_FIN : (player._url === FILM.url ? FILM_AVANT_FIN : BEFORE_END);
   if (total - current <= avantFin && total - current > avantFin - 1 && !ltActive) {
     triggerLowerThird();
   }
@@ -1928,7 +1985,8 @@ if (concertALAntenne()) pret(); else position().then(pret);
 splashBtn.addEventListener('click', async () => {
   const p = concertALAntenne() ? null : await position();
   document.getElementById('splash').style.display = 'none';
-  if (concertALAntenne() || !p) diffuserConcert();
+  if (concertALAntenne()) diffuserConcert();
+  else if (filmALAntenne()) diffuserFilm();
   else diffuser(p, p.i, p.offset);
   setInterval(surveiller, 1000);
 });
