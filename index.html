@@ -1333,7 +1333,28 @@ function attachSrc(v, url) {
     v._hls = new Hls(); v._hls.loadSource(url); v._hls.attachMedia(v);
   } else {
     v.src = url;
+    if (url === FILM.url) filmVerifierHls(v, url);
   }
+}
+
+/* Lien .m3u du film : si le contenu est une vraie liste HLS (#EXTM3U), on bascule sur hls.js ;
+   sinon (fichier vidéo direct, même avec l'extension .m3u) on garde la lecture directe. */
+function filmVerifierHls(v, url) {
+  fetch(url, { headers: { Range: 'bytes=0-7' } })
+    .then(r => r.text())
+    .then(t => {
+      if (!t.startsWith('#EXTM3U') || !(window.Hls && Hls.isSupported())) return;
+      if (v._hls || v.dataset.hlsOk) return;
+      v.dataset.hlsOk = '1';
+      v.removeAttribute('src'); v.load();
+      const h = new Hls({ maxBufferLength: 40 });
+      v._hls = h;
+      h.on(Hls.Events.ERROR, (ev, d) => {          // erreur fatale : on relance le flux à l'heure du film
+        if (d && d.fatal && v === player) setTimeout(() => { if (filmALAntenne()) diffuserFilm(); }, 2000);
+      });
+      h.loadSource(url); h.attachMedia(v);
+    })
+    .catch(() => {});                              // pas d'accès direct : on reste en lecture directe
 }
 
 function dropEl(url) {
@@ -2182,6 +2203,10 @@ window.addEventListener('orientationchange', () => setTimeout(resizeTvFrame, 100
 
 syncClockIntroSize();
 window.addEventListener('resize', syncClockIntroSize);
+window.addEventListener('orientationchange', () => setTimeout(syncClockIntroSize, 100));
+</script>
+</body>
+</html>ventListener('resize', syncClockIntroSize);
 window.addEventListener('orientationchange', () => setTimeout(syncClockIntroSize, 100));
 </script>
 </body>
