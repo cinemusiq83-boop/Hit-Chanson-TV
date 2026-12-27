@@ -1329,7 +1329,7 @@ function makePv() {
 }
 
 function attachSrc(v, url) {
-  if (window.Hls && Hls.isSupported() && /\.m3u8?$/i.test(url)) {
+  if (window.Hls && Hls.isSupported() && /\.m3u8$/i.test(url)) {
     v._hls = new Hls(); v._hls.loadSource(url); v._hls.attachMedia(v);
   } else {
     v.src = url;
