@@ -225,6 +225,11 @@ body.mode-bande #parisTime,
 body.mode-bande #clockIntro,
 body.mode-bande #logo { display: none !important; }
 
+/* VERSION MOBILE / APP : pas de bouton plein écran (écrans tactiles) */
+@media (pointer: coarse), (hover: none) {
+  #fullscreenBtn { display: none !important; }
+}
+
 /* TITANIC : logo + compte à rebours, à droite, à l'opposé de l'horloge */
 #titanicBloc {
   position: absolute;
