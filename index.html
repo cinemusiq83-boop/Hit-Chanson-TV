@@ -238,6 +238,8 @@ body.mode-bande #logo { display: none !important; }
   pointer-events: none;
 }
 body.mode-titanic #titanicBloc { display: flex; }
+/* Pendant les titres Michael Jackson, le logo Titanic prend la place du logo MJ */
+body.mode-titanic #promoMJ { opacity: 0 !important; }
 #titanicLogo { width: 100%; height: auto; display: block; }
 #titanicCompte {
   text-align: center;
@@ -1728,7 +1730,7 @@ function activate(v, item, offset = 0) {
   document.body.classList.toggle('mode-bande', !!item.bande);
   v._item = item;
   majLogo(item);
-  titanicVisible = !item.bande && !item.film && !item.jingle && !estMJ(item) && !item.speciale && !item.concert;
+  titanicVisible = !item.bande && !item.film && !item.jingle && !item.speciale && !item.concert;
   majTitanic();
   v._jingle = !!item.jingle;
   if (item.jingle) {
