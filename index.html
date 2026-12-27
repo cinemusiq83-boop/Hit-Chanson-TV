@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <head>
+<meta name="referrer" content="no-referrer">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; media-src * blob: data:; connect-src * blob: data:; worker-src * blob:;">
@@ -1330,7 +1331,7 @@ function makePv() {
 
 /* Titanic : la liste HLS (titanic.m3u) est intégrée dans la page et lue par hls.js directement,
    sans passer par le lien .m3u Catbox (que Chrome ne sait pas lire en direct). */
-const FILM_M3U_TEXT = "#EXTM3U\n#EXT-X-VERSION:3\n\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"Français\",DEFAULT=YES,AUTOSELECT=YES,LANGUAGE=\"fr\",URI=\"https://free.finepulfe.xyz/movies/597-aqyo6/audio_fr/playlist.m3u8\"\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"English\",DEFAULT=NO,AUTOSELECT=NO,LANGUAGE=\"en\",URI=\"https://free.finepulfe.xyz/movies/597-aqyo6/audio_en/playlist.m3u8\"\n\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"English\",DEFAULT=NO,AUTOSELECT=NO,FORCED=NO,LANGUAGE=\"eng\",URI=\"https://apiapi.cinepulse.si/watch/hls/sub?u=aHR0cHM6Ly9mcmVlLmZpbmVwdWxmZS54eXovbW92aWVzLzU5Ny1hcXlvNi9zdWJzX2VuZy52dHQ&s=_WU6GAIGDy7id6cYnFfGXTy_&off=135341\"\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"Français\",DEFAULT=YES,AUTOSELECT=YES,FORCED=NO,LANGUAGE=\"fre\",URI=\"https://apiapi.cinepulse.si/watch/hls/sub?u=aHR0cHM6Ly9mcmVlLmZpbmVwdWxmZS54eXovbW92aWVzLzU5Ny1hcXlvNi9zdWJzX2ZyZS52dHQ&s=LsIAcIm9nqbaR6iPtWPk3uFu&off=135341\"\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"Français (Forced)\",DEFAULT=NO,AUTOSELECT=YES,FORCED=YES,LANGUAGE=\"fre\",URI=\"https://apiapi.cinepulse.si/watch/hls/sub?u=aHR0cHM6Ly9mcmVlLmZpbmVwdWxmZS54eXovbW92aWVzLzU5Ny1hcXlvNi9zdWJzX2ZyZV9mb3JjZWQudnR0&s=hTZrb2Ll0UiOer9KovzJ3Kdu&off=135341\"\n\n#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,CODECS=\"avc1.640028,mp4a.40.2\",AUDIO=\"audio\",SUBTITLES=\"subs\"\nhttps://free.finepulfe.xyz/movies/597-aqyo6/720p/playlist.m3u8\n";
+const FILM_M3U_TEXT = "#EXTM3U\n#EXT-X-VERSION:3\n\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"Français\",DEFAULT=YES,AUTOSELECT=YES,LANGUAGE=\"fr\",URI=\"https://free.finepulfe.xyz/movies/597-aqyo6/audio_fr/playlist.m3u8\"\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"English\",DEFAULT=NO,AUTOSELECT=NO,LANGUAGE=\"en\",URI=\"https://free.finepulfe.xyz/movies/597-aqyo6/audio_en/playlist.m3u8\"\n\n\n#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,CODECS=\"avc1.640028,mp4a.40.2\",AUDIO=\"audio\"\nhttps://free.finepulfe.xyz/movies/597-aqyo6/720p/playlist.m3u8\n";
 const FILM_HLS_720 = "https://free.finepulfe.xyz/movies/597-aqyo6/720p/playlist.m3u8";
 
 function filmAttacherTitanic(v) {
@@ -1462,7 +1463,7 @@ const FILM_AVANT_FIN = 449;   // 7 min 29 s avant la fin : retour du lower third
 const FILM = {
   url: "https://files.catbox.moe/1oxxak.m3u",
   titre: "Titanic", artiste: "Titanic", label: "", compositeurs: "", annee: "",
-  film: true   // lower third « VOUS REGARDEZ / TITANIC », sans défilement, pas d'horloge
+  film: true, dezoom: true   // lower third « VOUS REGARDEZ / TITANIC », sans défilement, pas d'horloge ; dezoom : image entière (contain)
 };
 /* Bande-annonce : diffusée toutes les 3 chansons jusqu'au film. Coller le lien ici. */
 const BANDE_TITANIC_URL = "https://files.catbox.moe/b9jek4.mp4";
