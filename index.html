@@ -1364,6 +1364,10 @@ function filmStartHls(v, useProxy) {
     // le proxy aussi a échoué : on libère la vidéo pour qu'une nouvelle tentative la recrée
     if (v === player) setTimeout(() => { dropEl(FILM.url); if (filmALAntenne()) diffuserFilm(); }, 2000);
   });
+  // activate() lance la lecture avant que la liste soit chargée : on relance dès qu'elle est prête
+  h.on(Hls.Events.MANIFEST_PARSED, () => {
+    if (v === player) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+  });
   h.loadSource(FILM.url);
   h.attachMedia(v);
 }
