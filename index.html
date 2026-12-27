@@ -1328,12 +1328,32 @@ function makePv() {
   return v;
 }
 
+/* Titanic : la liste HLS (titanic.m3u) est intégrée dans la page et lue par hls.js directement,
+   sans passer par le lien .m3u Catbox (que Chrome ne sait pas lire en direct). */
+const FILM_M3U_TEXT = "#EXTM3U\n#EXT-X-VERSION:3\n\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"Français\",DEFAULT=YES,AUTOSELECT=YES,LANGUAGE=\"fr\",URI=\"https://free.finepulfe.xyz/movies/597-aqyo6/audio_fr/playlist.m3u8\"\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"English\",DEFAULT=NO,AUTOSELECT=NO,LANGUAGE=\"en\",URI=\"https://free.finepulfe.xyz/movies/597-aqyo6/audio_en/playlist.m3u8\"\n\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"English\",DEFAULT=NO,AUTOSELECT=NO,FORCED=NO,LANGUAGE=\"eng\",URI=\"https://apiapi.cinepulse.si/watch/hls/sub?u=aHR0cHM6Ly9mcmVlLmZpbmVwdWxmZS54eXovbW92aWVzLzU5Ny1hcXlvNi9zdWJzX2VuZy52dHQ&s=_WU6GAIGDy7id6cYnFfGXTy_&off=135341\"\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"Français\",DEFAULT=YES,AUTOSELECT=YES,FORCED=NO,LANGUAGE=\"fre\",URI=\"https://apiapi.cinepulse.si/watch/hls/sub?u=aHR0cHM6Ly9mcmVlLmZpbmVwdWxmZS54eXovbW92aWVzLzU5Ny1hcXlvNi9zdWJzX2ZyZS52dHQ&s=LsIAcIm9nqbaR6iPtWPk3uFu&off=135341\"\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"Français (Forced)\",DEFAULT=NO,AUTOSELECT=YES,FORCED=YES,LANGUAGE=\"fre\",URI=\"https://apiapi.cinepulse.si/watch/hls/sub?u=aHR0cHM6Ly9mcmVlLmZpbmVwdWxmZS54eXovbW92aWVzLzU5Ny1hcXlvNi9zdWJzX2ZyZV9mb3JjZWQudnR0&s=hTZrb2Ll0UiOer9KovzJ3Kdu&off=135341\"\n\n#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,CODECS=\"avc1.640028,mp4a.40.2\",AUDIO=\"audio\",SUBTITLES=\"subs\"\nhttps://free.finepulfe.xyz/movies/597-aqyo6/720p/playlist.m3u8\n";
+const FILM_HLS_720 = "https://free.finepulfe.xyz/movies/597-aqyo6/720p/playlist.m3u8";
+
+function filmAttacherTitanic(v) {
+  if (window.Hls && Hls.isSupported()) {
+    const blob = new Blob([FILM_M3U_TEXT], { type: 'application/vnd.apple.mpegurl' });
+    const h = new Hls({ maxBufferLength: 40 });
+    v._hls = h;
+    h.on(Hls.Events.ERROR, (ev, d) => {          // erreur fatale : on relance le flux à l'heure du film
+      if (d && d.fatal && v === player) setTimeout(() => { if (filmALAntenne()) diffuserFilm(); }, 2000);
+    });
+    h.loadSource(URL.createObjectURL(blob));
+    h.attachMedia(v);
+  } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
+    v.src = FILM_HLS_720;                        // Safari : HLS natif
+  }
+}
+
 function attachSrc(v, url) {
+  if (url === FILM.url) { filmAttacherTitanic(v); return; }
   if (window.Hls && Hls.isSupported() && /\.m3u8$/i.test(url)) {
     v._hls = new Hls(); v._hls.loadSource(url); v._hls.attachMedia(v);
   } else {
     v.src = url;
-    if (url === FILM.url) filmVerifierHls(v, url);
   }
 }
 
@@ -2203,10 +2223,6 @@ window.addEventListener('orientationchange', () => setTimeout(resizeTvFrame, 100
 
 syncClockIntroSize();
 window.addEventListener('resize', syncClockIntroSize);
-window.addEventListener('orientationchange', () => setTimeout(syncClockIntroSize, 100));
-</script>
-</body>
-</html>ventListener('resize', syncClockIntroSize);
 window.addEventListener('orientationchange', () => setTimeout(syncClockIntroSize, 100));
 </script>
 </body>
