@@ -1329,24 +1329,48 @@ function makePv() {
   return v;
 }
 
-/* Titanic : la liste HLS (titanic.m3u) est intégrée dans la page et lue par hls.js directement,
-   sans passer par le lien .m3u Catbox (que Chrome ne sait pas lire en direct). */
-const FILM_M3U_TEXT = "#EXTM3U\n#EXT-X-VERSION:3\n\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"Français\",DEFAULT=YES,AUTOSELECT=YES,LANGUAGE=\"fr\",URI=\"https://free.finepulfe.xyz/movies/597-aqyo6/audio_fr/playlist.m3u8\"\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"English\",DEFAULT=NO,AUTOSELECT=NO,LANGUAGE=\"en\",URI=\"https://free.finepulfe.xyz/movies/597-aqyo6/audio_en/playlist.m3u8\"\n\n\n#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720,CODECS=\"avc1.640028,mp4a.40.2\",AUDIO=\"audio\"\nhttps://free.finepulfe.xyz/movies/597-aqyo6/720p/playlist.m3u8\n";
-const FILM_HLS_720 = "https://free.finepulfe.xyz/movies/597-aqyo6/720p/playlist.m3u8";
+/* Titanic : lecture directe du lien .m3u Catbox avec hls.js (comme le lecteur films de Flavio).
+   Si le serveur du flux refuse l'accès direct (403), on repasse automatiquement par le proxy. */
+const FILM_PROXY = 'https://cinmusiq--e17e34487cf911f1af0f1607ee4eb77e.web.val.run/?url=';
+
+function filmProxyLoader() {
+  const Base = Hls.DefaultConfig.loader;
+  return class FilmProxyLoader extends Base {
+    load(ctx, cfg, cbs) {
+      const orig = ctx.url;
+      if (orig && /^https?:\/\//i.test(orig) && orig.indexOf(FILM_PROXY) !== 0) ctx.url = FILM_PROXY + encodeURIComponent(orig);
+      const restore = r => {
+        ctx.url = orig;
+        if (r && r.url && r.url.indexOf(FILM_PROXY) === 0) { try { r.url = decodeURIComponent(r.url.slice(FILM_PROXY.length)); } catch (e) {} }
+      };
+      super.load(ctx, cfg, Object.assign({}, cbs, {
+        onSuccess: (r, s, c, n) => { restore(r); cbs.onSuccess(r, s, c, n); },
+        onError: (e, c, n, s) => { ctx.url = orig; cbs.onError(e, c, n, s); },
+        onTimeout: (s, c, n) => { ctx.url = orig; cbs.onTimeout(s, c, n); }
+      }));
+    }
+  };
+}
+
+function filmStartHls(v, useProxy) {
+  if (v._hls) { try { v._hls.destroy(); } catch (e) {} v._hls = null; }
+  const cfg = { maxBufferLength: 40 };
+  if (useProxy) cfg.loader = filmProxyLoader();
+  const h = new Hls(cfg);
+  v._hls = h;
+  h.on(Hls.Events.ERROR, (ev, d) => {
+    if (!d || !d.fatal) return;
+    if (!useProxy) { filmStartHls(v, true); return; }   // accès direct refusé : on passe par le proxy
+    // le proxy aussi a échoué : on libère la vidéo pour qu'une nouvelle tentative la recrée
+    if (v === player) setTimeout(() => { dropEl(FILM.url); if (filmALAntenne()) diffuserFilm(); }, 2000);
+  });
+  h.loadSource(FILM.url);
+  h.attachMedia(v);
+}
 
 function filmAttacherTitanic(v) {
-  if (window.Hls && Hls.isSupported()) {
-    const blob = new Blob([FILM_M3U_TEXT], { type: 'application/vnd.apple.mpegurl' });
-    const h = new Hls({ maxBufferLength: 40 });
-    v._hls = h;
-    h.on(Hls.Events.ERROR, (ev, d) => {          // erreur fatale : on relance le flux à l'heure du film
-      if (d && d.fatal && v === player) setTimeout(() => { if (filmALAntenne()) diffuserFilm(); }, 2000);
-    });
-    h.loadSource(URL.createObjectURL(blob));
-    h.attachMedia(v);
-  } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
-    v.src = FILM_HLS_720;                        // Safari : HLS natif
-  }
+  if (window.Hls && Hls.isSupported()) filmStartHls(v, false);
+  else v.src = FILM.url;                                // Safari : lecture native
 }
 
 function attachSrc(v, url) {
