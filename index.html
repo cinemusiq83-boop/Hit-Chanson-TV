@@ -1113,6 +1113,7 @@ const playlistSource = [
  {"url": "https://files.catbox.moe/awnymo.mp4", "titre": "Chanter Pour Ceux Qui Sont Loin De Chez Eux", "artiste": "Michel Berger", "label": "WEA Warner Music France", "compositeurs": "Michel Berger", "annee": 1985},
  {"url": "https://files.catbox.moe/gc1z0k.mp4", "titre": "Le Paradis Blanc", "artiste": "Michel Berger", "label": "WEA Warner Music France", "compositeurs": "Michel Berger", "annee": 1990},
  {"url": "https://files.catbox.moe/x0sr3a.mp4", "titre": "Flowers", "artiste": "Miley Cyrus", "label": "Columbia Sony Music", "compositeurs": "Miley Cyrus, Gregory Aldae Hein, Michael Pollack", "annee": 2023, "dezoom": true},
+ {"url": "https://files.catbox.moe/7tdrjk.mp4", "titre": "This Is What You Came For", "artiste": "Calvin Harris feat. Rihanna", "label": "Jivepic / Sony Music", "compositeurs": "Calvin Harris, Taylor Swift", "annee": 2016},
  {"url": "https://files.catbox.moe/9n9aeg.mp4", "titre": "Dream As One", "artiste": "Miley Cyrus", "label": "Columbia Sony Music", "compositeurs": "M.Cyrus, M.Ronson, A.Wyatt, S.Franglen", "annee": 2025, "dezoom": true},
  {"url": "https://files.catbox.moe/jykzv9.mp4", "titre": "You're My Heart, You're My Soul", "artiste": "Modern Talking", "label": "SME France SME France", "compositeurs": "Dieter Bohlen", "annee": 1985, "dezoom": true},
  {"url": "https://files.catbox.moe/8gl38w.mp4", "titre": "Lady", "artiste": "Modjo", "label": "Barclay Universal Music", "compositeurs": "Yann Destagnol, Romain Tranchart", "annee": 2000},
@@ -1368,8 +1369,16 @@ function filmStartHls(v, useProxy) {
   h.on(Hls.Events.MANIFEST_PARSED, () => {
     if (v === player) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
   });
+  // Sous-titres : seuls les sous-titres « forcés » s'affichent (ceux de l'écran, pas la version complète)
+  h.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, (ev, d) => filmChoisirSousTitresForces(h, d && d.subtitleTracks));
   h.loadSource(FILM.url);
   h.attachMedia(v);
+}
+
+function filmChoisirSousTitresForces(h, pistes) {
+  const i = (pistes || []).findIndex(t => t.forced || /forc/i.test(t.name || ''));
+  if (i >= 0) { h.subtitleDisplay = true; h.subtitleTrack = i; }
+  else { h.subtitleDisplay = false; h.subtitleTrack = -1; }
 }
 
 function filmAttacherTitanic(v) {
@@ -1783,6 +1792,14 @@ function surveiller() {
 }
 
 function activate(v, item, offset = 0) {
+  // Sous-titres intégrés aux clips : on les coupe, sauf ceux gérés par hls.js (sous-titres forcés du film)
+  if (!v._hls && !v._coupeST) {
+    v._coupeST = true;
+    const coupe = () => { if (!v._hls) for (const t of v.textTracks) t.mode = 'disabled'; };
+    v.addEventListener('loadedmetadata', coupe);
+    v.textTracks.addEventListener('addtrack', coupe);
+  }
+  if (!v._hls) for (const t of v.textTracks) t.mode = 'disabled';
   const old = player;
   if (old && old !== v) {
     old.pause();
