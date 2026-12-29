@@ -1903,9 +1903,12 @@ function formatCompositeurs(str) {
     .map(n => n.trim())
     .filter(Boolean)
     .map(n => {
-      const parts = n.split(/\s+/);
-      let last = parts[parts.length - 1];
-      if (last.includes('.')) last = last.split('.').pop();
+      /* Groupe (ex. « Kool & The Gang ») : nom complet */
+      if (/&|\band\b/i.test(n)) return n;
+      /* Suffixes (Jr., Sr., II…) ignorés pour trouver le nom de famille */
+      const parts = n.split(/\s+/).filter(p => !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(p));
+      let last = parts[parts.length - 1] || n;
+      if (last.includes('.')) last = last.split('.').pop() || last;   /* « M.Jackson » → Jackson */
       return last;
     })
     .join(' / ');
