@@ -1716,9 +1716,7 @@ function tranche() {
       if (estMJ(x) && Date.now() < MJ_FIN) liste.push(JINGLE_MJ);   // le jingle suit chaque titre de Michael Jackson
       choisirFilm();
       if (Date.now() < FILM_DEBUT && (n + 1) % 3 === 0) {
-        // les deux jingles alternent : 1er, 3e, 5e... intercalaire = JINGLE_CLIPS ; 2e, 4e... = JINGLE_CLIPS_2
-        const k = Math.floor((n + 1) / 3) - 1;
-        liste.push(k % 2 === 0 ? JINGLE_CLIPS : JINGLE_CLIPS_2);
+        liste.push(JINGLE_CLIPS_2);   // jingle toutes les 3 chansons : el6xqo
       }   // jingle toutes les 3 chansons jusqu'à 21:00
       if (JINGLES.length && n % SONGS_BETWEEN_JINGLES === SONGS_BETWEEN_JINGLES - 1)
         liste.push({ url: JINGLES[Math.floor(n / SONGS_BETWEEN_JINGLES) % JINGLES.length], jingle: true });
