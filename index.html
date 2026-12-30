@@ -1388,16 +1388,44 @@ function filmAttacherTitanic(v, url = FILM.url) {
   else v.src = url;                                // Safari : lecture native
 }
 
-/* Sous-titres SRT du film : convertis en VTT et affichés pendant la lecture */
+/* Sous-titres SRT du film : affichés par-dessus la vidéo (les pistes natives ne s'affichent pas en lecture normale sur mobile) */
+function filmParserSrt(txt) {
+  const t2s = t => { const m = t.match(/(\d+):(\d+):(\d+)[,.](\d+)/); return m ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4]) / 1000 : 0; };
+  const cues = [];
+  for (const bloc of txt.replace(/\r/g, '').trim().split(/\n\s*\n/)) {
+    const lignes = bloc.split('\n');
+    const i = lignes.findIndex(l => l.includes('-->'));
+    if (i < 0) continue;
+    const [d, fin] = lignes[i].split('-->');
+    cues.push({ start: t2s(d), end: t2s(fin), text: lignes.slice(i + 1).join('\n').replace(/<[^>]+>/g, '') });
+  }
+  return cues;
+}
+
 async function filmAjouterSousTitres(v, srtUrl) {
   try {
-    const txt = await (await fetch(srtUrl)).text();
-    const vtt = 'WEBVTT\n\n' + txt.replace(/\r/g, '').replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
-    const tr = document.createElement('track');
-    tr.kind = 'subtitles'; tr.srclang = 'fr'; tr.label = 'Français'; tr.default = true;
-    tr.src = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
-    v.appendChild(tr);
-    tr.addEventListener('load', () => { tr.track.mode = 'showing'; });
+    const cues = filmParserSrt(await (await fetch(srtUrl)).text());
+    const parent = v.parentElement;
+    if (!parent) return;
+    if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+    let box = v._subsBox;
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'film-subs';
+      box.style.cssText = 'position:absolute;left:0;right:0;bottom:8%;text-align:center;pointer-events:none;z-index:5;padding:0 6%;color:#fff;font-size:clamp(14px,3.2vw,22px);line-height:1.3;white-space:pre-line;text-shadow:0 1px 3px #000,0 0 6px #000;';
+      parent.appendChild(box);
+      v._subsBox = box;
+    }
+    v._subsCues = cues;
+    if (!v._subsEcoute) {
+      v._subsEcoute = true;
+      v.addEventListener('timeupdate', () => {
+        const t = v.currentTime;
+        const c = (v._subsCues || []).find(q => t >= q.start && t < q.end);
+        const texte = c ? c.text : '';
+        if (box.textContent !== texte) box.textContent = texte;
+      });
+    }
   } catch (e) { /* sous-titres indisponibles : le film se lance sans */ }
 }
 
